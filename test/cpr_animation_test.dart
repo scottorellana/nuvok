@@ -75,5 +75,8 @@ void main() {
       (tester) async {
     await openGuide(tester, 'lactante', 'RCP en niños y lactantes');
     expect(find.byType(CprAnimation), findsNothing);
+    // La ilustración que sí enseña la técnica va con su explicación a la vista.
+    expect(
+        find.textContaining('dedos detrás de la espalda'), findsOneWidget);
   });
 }

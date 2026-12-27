@@ -865,6 +865,15 @@ class _GuideReader extends StatelessWidget {
       );
     }
 
+    final captionKey = EmergencyGuideMedia.captionKeyFor(id);
+    if (captionKey != null) {
+      widgets.add(Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Text(tr(context, captionKey),
+            style: Theme.of(context).textTheme.bodyLarge),
+      ));
+    }
+
     final tutorial = EmergencyGuideTutorials.forGuide(id);
     if (tutorial != null) {
       widgets.add(_GuideTutorialCard(tutorial: tutorial, lang: guide.lang));

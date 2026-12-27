@@ -1,6 +1,9 @@
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nuvok/core/locale_service.dart';
+import 'package:nuvok/modules/emergency/emergency_guide_media.dart';
 
 const _languages = ['es', 'en', 'pt', 'fr', 'zh', 'ja', 'ht'];
 const _guideIds = ['rcp_adulto', 'rcp_nino_bebe', 'atragantamiento'];
@@ -71,6 +74,35 @@ void main() {
       expect(spanish, isNot(contains('usa la técnica de 2 dedos')));
       expect(english, isNot(contains('give 5 initial rescue breaths')));
       expect(english, isNot(contains('use the 2-finger technique')));
+    });
+
+    test('infant CPR picture teaches the same technique as the text', () {
+      // La foto anterior enseñaba la técnica de dos dedos que la propia guía
+      // prohíbe, y con miedo se copia la foto, no el texto.
+      final media = EmergencyGuideMedia.forGuide('rcp_nino_bebe');
+      final alt = media.imageAltText.toLowerCase();
+      expect(alt, contains('dos pulgares, lado a lado'));
+      expect(alt, contains('rodean el tórax'));
+      expect(alt, isNot(contains('dos dedos')));
+      expect(
+          sha256
+              .convert(File(media.imageAssetPath!).readAsBytesSync())
+              .toString(),
+          isNot(startsWith('d61bb475a76dd774')),
+          reason: 'volvió la foto de la técnica de dos dedos');
+    });
+
+    test('infant CPR picture always carries its caption, in every language',
+        () {
+      final key = EmergencyGuideMedia.captionKeyFor('rcp_nino_bebe')!;
+      for (final lang in AppLanguage.values) {
+        final caption = AppStrings(lang).t(key);
+        expect(caption, contains('4 cm'), reason: '$lang');
+        expect(caption, contains('100–120'), reason: '$lang');
+      }
+      final spanish = AppStrings(AppLanguage.es).t(key);
+      expect(spanish, contains('los dedos detrás de la espalda'));
+      expect(spanish, contains('No comprimas el abdomen'));
     });
 
     test('severe choking uses the 2025 sequence in every language', () {

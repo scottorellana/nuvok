@@ -106,8 +106,10 @@ class EmergencyGuideMedia {
         'Rescatista arrodillado dando compresiones de pecho con los brazos '
             'rectos a un adulto acostado boca arriba.',
     'rcp_nino_bebe':
-        'Manos dando compresiones suaves con dos dedos en el pecho de un '
-            'bebé acostado sobre una superficie firme.',
+        'Bebé que no responde, boca arriba sobre una superficie firme. Dos '
+            'manos le rodean el tórax, con los dedos detrás de la espalda, y '
+            'los dos pulgares, lado a lado, presionan el centro del pecho, '
+            'justo debajo de la línea de los pezones.',
     'terremoto':
         'Persona protegiéndose bajo una mesa resistente durante un '
             'terremoto, sujetando una pata de la mesa.',
@@ -215,6 +217,11 @@ class EmergencyGuideMedia {
           'de la punta de la sombra y la línea oeste-este entre ellas.',
     ],
   };
+
+  /// Pie de foto (clave de AppStrings) cuando la imagen sola se puede copiar
+  /// mal: en la de RCP de bebé los dedos quedan ocultos tras la espalda.
+  static String? captionKeyFor(String id) =>
+      const {'rcp_nino_bebe': 'infantCprPhotoCaption'}[id];
 
   /// Rutas y alts de las imágenes extra existentes para [id].
   static List<(String, String)> extraImagesFor(String id) {

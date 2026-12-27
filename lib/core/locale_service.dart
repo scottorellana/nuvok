@@ -121,6 +121,7 @@ class AppStrings {
     'modeActivate', 'modeActive', 'modeDeactivate', 'modeComingSoon',
     'aiQuickModeWater', 'aiQuickModeDanger',
     'cprAdultDepthRate', 'cprHandsOnSternum', 'cprArmsStraight',
+    'infantCprPhotoCaption',
   ];
 
   static const Map<String, Map<String, String>> allKeys = {
@@ -1278,6 +1279,17 @@ class AppStrings {
       'zh': '成人：深度5–6厘米，每分钟100–120次',
       'ja': '成人：深さ5–6cm、1分間に100–120回',
       'ht': 'Granmoun: 5–6 cm fon, 100–120 pa minit',
+    },
+    // Redacción y cifras de la guía rcp_nino_bebe; el punto de compresión, de
+    // la de atragantamiento.
+    'infantCprPhotoCaption': {
+      'es': 'Menor de 1 año que no responde y no respira normalmente: rodea el tórax con ambas manos, con los dedos detrás de la espalda. Comprime con las yemas de los dos pulgares sobre el esternón, justo debajo de la línea de los pezones: unos 4 cm, 100–120 por minuto, dejando que el pecho suba del todo. No comprimas el abdomen ni las costillas. Si no puedes rodear el tórax, usa la base de una mano.',
+      'en': 'Under 1 year, unresponsive and not breathing normally: encircle the chest with both hands, fingers behind the back. Compress with the pads of both thumbs on the sternum, just below the nipple line: about 4 cm, 100–120 per minute, letting the chest rise fully. Do not compress the abdomen or ribs. If you cannot encircle the chest, use the heel of one hand.',
+      'pt': 'Menor de 1 ano que não responde e não respira normalmente: envolva o tórax com as duas mãos, com os dedos atrás das costas. Comprima com as polpas dos dois polegares sobre o esterno, logo abaixo da linha dos mamilos: cerca de 4 cm, 100–120 por minuto, deixando o peito subir por completo. Não comprima o abdômen nem as costelas. Se não conseguir envolver o tórax, use a base de uma mão.',
+      'fr': 'Moins de 1 an, ne répond pas et ne respire pas normalement : entoure le thorax des deux mains, les doigts derrière le dos. Comprime avec la pulpe des deux pouces sur le sternum, juste sous la ligne des mamelons : environ 4 cm, 100–120 par minute, en laissant la poitrine remonter complètement. Ne comprime ni l’abdomen ni les côtes. Si tu ne peux pas entourer le thorax, utilise la base d’une main.',
+      'zh': '1岁以下婴儿无反应且没有正常呼吸：双手环抱胸廓，手指放在背后。用双拇指指腹按压胸骨上、乳头连线正下方：深约4 cm，每分钟100–120次，每次让胸廓完全回弹。不要按压腹部或肋骨。如果无法环抱胸廓，使用一只手的掌根。',
+      'ja': '反応がなく正常に呼吸していない1歳未満の乳児：両手で胸郭を囲み、指を背中側に回す。両母指の腹で、乳頭線のすぐ下の胸骨を圧迫する：深さ約4 cm、1分間に100–120回、毎回胸が完全に戻るようにする。腹部や肋骨の上を圧迫しない。胸郭を囲めない場合は、片手の付け根を用いる。',
+      'ht': 'Tibebe ki poko gen 1 an, ki pa reponn epi ki pa respire nòmalman: antoure tòks la ak toude men yo, dwèt yo dèyè do a. Konprime ak pwent anba de gwo pous yo sou estènòm nan, jis anba liy pwent tete yo: apeprè 4 cm, 100–120 pa minit, kite pwatrin lan remonte nèt. Pa konprime vant lan ni kòt yo. Si ou pa kapab antoure tòks la, itilize baz yon men.',
     },
     'cprHandsOnSternum': {
       'es': 'Manos en esternón', 'en': 'Hands on sternum',

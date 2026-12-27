@@ -22,7 +22,11 @@ class MeshPowerController {
   static const _background = MethodChannel('nuvok/mesh_background');
 
   PowerMode? _applied;
-  bool _sosActive = false;
+  // Separados a propósito: con uno solo, al caducar el SOS de un vecino se
+  // bajaba también la radio de quien tenía el suyo en marcha.
+  bool _ownSos = false;
+  bool _incomingSos = false;
+  bool get _sosActive => _ownSos || _incomingSos;
   bool _wired = false;
 
   /// Empieza a seguir la batería para ajustar la radio. Idempotente.
@@ -36,9 +40,8 @@ class MeshPowerController {
   /// Un SOS (propio o de un vecino) anula el ahorro: la radio va a máxima
   /// potencia mientras dure.
   void setSosActive(bool active) {
-    if (active) _incomingSosTimer?.cancel();
-    if (_sosActive == active) return;
-    _sosActive = active;
+    if (_ownSos == active) return;
+    _ownSos = active;
     _reevaluate();
   }
 
@@ -54,13 +57,21 @@ class MeshPowerController {
   /// ayudarle hay que poder oírle y reenviar su mensaje.
   void boostForIncomingSos() {
     _incomingSosTimer?.cancel();
-    _sosActive = true;
+    _incomingSos = true;
     _reevaluate();
-    _incomingSosTimer = Timer(incomingSosBoost, () {
-      _sosActive = false;
-      _reevaluate();
-    });
+    _incomingSosTimer = Timer(incomingSosBoost, _expireIncomingSos);
   }
+
+  void _expireIncomingSos() {
+    _incomingSosTimer?.cancel();
+    _incomingSosTimer = null;
+    _incomingSos = false;
+    _reevaluate();
+  }
+
+  /// Adelanta la caducidad del SOS ajeno sin esperar diez minutos.
+  @visibleForTesting
+  void debugExpireIncomingSos() => _expireIncomingSos();
 
   void _reevaluate() {
     final saver = BatterySaverController.instance;

@@ -602,6 +602,9 @@ class MeshService {
     _sosSecret = newSosSecret();
     sosActive.value = true;
     MeshPowerController.instance.setSosActive(true);
+    // Con la malla pausada (ahorro de batería) no habría por dónde emitir y la
+    // pantalla diría «SOS activo» sin que saliera nada.
+    if (!running.value) await ensureStartedAuto();
     await _broadcastSos();
     _sosTimer?.cancel();
     _sosTimer =

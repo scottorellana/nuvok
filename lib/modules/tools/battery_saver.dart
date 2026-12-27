@@ -112,6 +112,30 @@ class BatterySaverController extends ChangeNotifier {
     }
   }
 
+  /// Costuras de pruebas: una malla aislada y una batería simulada.
+  @visibleForTesting
+  MeshService? debugMesh;
+  MeshService get _mesh => debugMesh ?? MeshService.instance;
+
+  @visibleForTesting
+  Future<void> debugSetBattery({
+    required int level,
+    required String state,
+  }) async {
+    _batteryLevel = level;
+    _batteryState = state;
+    notifyListeners();
+    await _autoEnableIfCritical();
+  }
+
+  @visibleForTesting
+  void debugReset() {
+    debugMesh = null;
+    _batteryLevel = -1;
+    _batteryState = 'unknown';
+    _userTurnedOff = _autoEnabled = _meshWasRunning = false;
+  }
+
   /// Con la batería crítica el ahorro se aplica SOLO. Antes había que
   /// encontrarlo y tocarlo: alguien con 6% de batería, a oscuras y asustado,
   /// no navega menús — y el teléfono es su único recurso.
@@ -159,7 +183,7 @@ class BatterySaverController extends ChangeNotifier {
 
   Future<void> _activate() async {
     if (_reduceBrightness) await _lowerBrightness();
-    if (_pauseMesh) await _stopMesh();
+    if (_pauseMesh) await _stopMesh(auto: _autoEnabled);
     if (_pauseAi) await _stopAi();
   }
 
@@ -195,20 +219,20 @@ class BatterySaverController extends ChangeNotifier {
   }
 
   // ── Mesh radios (WiFi multicast + BLE + WiFi Direct) ──────────────────
-  Future<void> _stopMesh() async {
-    _meshWasRunning = MeshService.instance.running.value;
-    if (_meshWasRunning) {
-      try {
-        await MeshService.instance.stop();
-      } catch (_) {}
-    }
+  Future<void> _stopMesh({required bool auto}) async {
+    if (!saverMayStopMesh(auto: auto, ownSos: _mesh.sosActive.value)) return;
+    if (!_mesh.running.value) return;
+    _meshWasRunning = true;
+    try {
+      await _mesh.stop();
+    } catch (_) {}
   }
 
   Future<void> _restoreMesh() async {
     if (_meshWasRunning) {
       _meshWasRunning = false;
       try {
-        await MeshService.instance.start();
+        await _mesh.start();
       } catch (_) {}
     }
   }
@@ -258,7 +282,7 @@ class BatterySaverController extends ChangeNotifier {
     _pauseMesh = v;
     if (_enabled) {
       if (v) {
-        await _stopMesh();
+        await _stopMesh(auto: false);
       } else {
         await _restoreMesh();
       }

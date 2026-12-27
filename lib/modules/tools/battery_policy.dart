@@ -25,6 +25,15 @@ bool shouldAutoEnableSaver({
   return level <= autoSaverThreshold;
 }
 
+/// ¿Puede el ahorro apagar la malla del todo?
+///
+/// Solo si lo encendió la persona y no hay un SOS propio en marcha. Apagarla
+/// cancela el SOS: quien pedía auxilio dejaba de emitir al llegar al 10 %. Y
+/// cuando el ahorro se enciende solo nadie eligió quedarse sordo: la radio ya
+/// baja a su mínimo por su cuenta (power_policy.dart).
+bool saverMayStopMesh({required bool auto, required bool ownSos}) =>
+    !auto && !ownSos;
+
 /// Cuánta radio de malla mantener.
 ///
 /// `minimal` NO es apagado: en batería crítica se sigue ESCUCHANDO el SOS de

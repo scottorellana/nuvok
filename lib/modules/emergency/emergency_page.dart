@@ -891,10 +891,11 @@ class _GuideReader extends StatelessWidget {
       );
     }
 
-    // CPR guides get the animated compression diagram
-    if (id.startsWith('rcp')) {
+    // La animación enseña la técnica de ADULTO (dos manos, 5–6 cm). En la guía
+    // de niños y lactantes contradice el texto y haría daño a un bebé.
+    if (id == 'rcp_adulto') {
       widgets.add(_visualCard(context,
-          _guideReaderLabel(id, 'Técnica de compresión'), CprAnimation()));
+          _guideReaderLabel(id, 'Técnica de compresión'), const CprAnimation()));
     }
     // Choking guides get the Heimlich animation
     if (id.contains('atragant')) {

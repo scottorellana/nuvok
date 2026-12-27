@@ -652,7 +652,7 @@ class _GuideVisualPainter extends CustomPainter {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// CPR Compression Animation — shows correct hand position, depth, and rhythm
+// CPR Compression Animation — ADULT hand position and rhythm
 // ─────────────────────────────────────────────────────────────────────────────
 
 class CprAnimation extends StatefulWidget {
@@ -668,9 +668,10 @@ class _CprAnimationState extends State<CprAnimation>
   @override
   void initState() {
     super.initState();
-    // 110 BPM = 0.545s per compression cycle
+    // Quien mira esto copia el ritmo. El controlador baja en un recorrido y
+    // sube en otro, así que cada uno dura MEDIA compresión.
     _ctrl = AnimationController(
-      duration: const Duration(milliseconds: 545),
+      duration: const Duration(milliseconds: 60000 ~/ (110 * 2)),
       vsync: this,
     )..repeat(reverse: true);
   }
@@ -692,24 +693,24 @@ class _CprAnimationState extends State<CprAnimation>
             animation: _ctrl,
             builder: (_, __) => CustomPaint(
               size: const Size(280, 220),
-              painter: _CprPainter(_ctrl.value),
+              painter: _CprPainter(
+                _ctrl.value,
+                handsLabel: tr(context, 'cprHandsOnSternum'),
+                armsLabel: tr(context, 'cprArmsStraight'),
+              ),
             ),
           ),
         ),
         const SizedBox(height: 8),
-        // Depth indicator
-        AnimatedBuilder(
-          animation: _ctrl,
-          builder: (_, __) {
-            final depth = (_ctrl.value * 5.5).round();
-            return Text(
-              'Profundidad: $depth cm · 110 compresiones/min',
-              style: TextStyle(
-                fontSize: 13,
-                color: Theme.of(context).hintColor,
-              ),
-            );
-          },
+        // La meta, fija: una cifra que cambia con cada fotograma se lee a medias
+        // y puede dejar a alguien comprimiendo 2 o 3 cm.
+        Text(
+          tr(context, 'cprAdultDepthRate'),
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 13,
+            color: Theme.of(context).hintColor,
+          ),
         ),
       ],
     );
@@ -718,7 +719,9 @@ class _CprAnimationState extends State<CprAnimation>
 
 class _CprPainter extends CustomPainter {
   final double t; // 0.0 = released, 1.0 = compressed
-  _CprPainter(this.t);
+  final String handsLabel;
+  final String armsLabel;
+  _CprPainter(this.t, {required this.handsLabel, required this.armsLabel});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -833,9 +836,9 @@ class _CprPainter extends CustomPainter {
     }
 
     // Labels
-    _drawLabel(canvas, 'Manos en esternón', Offset(sternumX - 30, torsoY - 35),
+    _drawLabel(canvas, handsLabel, Offset(sternumX - 30, torsoY - 35),
         Colors.red.shade700);
-    _drawLabel(canvas, 'Brazos rectos', Offset(sternumX + 15, 20),
+    _drawLabel(canvas, armsLabel, Offset(sternumX + 15, 20),
         Colors.amber.shade800);
   }
 
@@ -863,7 +866,8 @@ class _CprPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _CprPainter old) => old.t != t;
+  bool shouldRepaint(covariant _CprPainter old) =>
+      old.t != t || old.handsLabel != handsLabel || old.armsLabel != armsLabel;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

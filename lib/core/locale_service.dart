@@ -120,6 +120,7 @@ class AppStrings {
     'modeRio', 'modePantano', 'modeArtico', 'modesTitle', 'modesIntro',
     'modeActivate', 'modeActive', 'modeDeactivate', 'modeComingSoon',
     'aiQuickModeWater', 'aiQuickModeDanger',
+    'cprAdultDepthRate', 'cprHandsOnSternum', 'cprArmsStraight',
   ];
 
   static const Map<String, Map<String, String>> allKeys = {
@@ -1268,6 +1269,24 @@ class AppStrings {
       'fr': 'Que se passe-t-il ? (ex : ne respire pas, saignement…)',
       'zh': '发生了什么？（例如：没呼吸、流血…）', 'ja': 'どうしましたか？（例：息がない、出血…）',
       'ht': 'Kisa k ap pase? (egz: li pa respire, san…)'
+    },
+    'cprAdultDepthRate': {
+      'es': 'Adulto: 5–6 cm de profundidad, 100–120 por minuto',
+      'en': 'Adult: 5–6 cm deep, 100–120 per minute',
+      'pt': 'Adulto: 5–6 cm de profundidade, 100–120 por minuto',
+      'fr': 'Adulte : 5–6 cm de profondeur, 100–120 par minute',
+      'zh': '成人：深度5–6厘米，每分钟100–120次',
+      'ja': '成人：深さ5–6cm、1分間に100–120回',
+      'ht': 'Granmoun: 5–6 cm fon, 100–120 pa minit',
+    },
+    'cprHandsOnSternum': {
+      'es': 'Manos en esternón', 'en': 'Hands on sternum',
+      'pt': 'Mãos no esterno', 'fr': 'Mains sur le sternum',
+      'zh': '双手放在胸骨上', 'ja': '両手を胸骨に', 'ht': 'Men sou estènòm nan',
+    },
+    'cprArmsStraight': {
+      'es': 'Brazos rectos', 'en': 'Arms straight', 'pt': 'Braços retos',
+      'fr': 'Bras tendus', 'zh': '双臂伸直', 'ja': '腕をまっすぐ', 'ht': 'Bra dwat',
     },
     'criticalSteps': {
       'es': 'PASOS CRÍTICOS', 'en': 'CRITICAL STEPS',

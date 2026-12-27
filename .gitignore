@@ -18,6 +18,10 @@ native/out/
 # Test fixture is intentionally committed (small mini-Wikipedia ZIM)
 !test/fixtures/mini.zim
 
+# Python
+__pycache__/
+*.pyc
+
 # Build artifacts
 dist/
 android/.kotlin/
@@ -45,6 +49,9 @@ android/key.properties
 *.p12
 *.mobileprovision
 .env
+# Secretos y estado local de la tienda (wrangler dev)
+.dev.vars
+.wrangler/
 # Volcados de memoria/diagnóstico de la JVM (pueden contener secretos en RAM)
 *.hprof
 

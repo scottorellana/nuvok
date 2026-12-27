@@ -21,7 +21,9 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: flutter analyze lib
+      # Los avisos "info" (p. ej. APIs obsoletas de un Flutter nuevo) se
+      # muestran pero no tumban el CI; warnings y errores sí.
+      - run: flutter analyze lib --no-fatal-infos
       # --reporter github: cada test fallido sale como anotación del check,
       # visible desde la API pública (los logs crudos exigen autenticación).
       - name: Run flutter test

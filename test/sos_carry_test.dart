@@ -99,6 +99,22 @@ void main() {
       expect(carry.pending.where((p) => p.type == MeshType.sos).length, 1);
     });
 
+    test('cancelar un SOS suelta solo ese, no otro con el mismo nombre', () {
+      final otro = newSosSecret();
+      carry.offer(env(MeshType.sos, msgId: 1));
+      carry.offer(env(MeshType.sos,
+          msgId: 2, payload: {sosCommitmentKey: sosCommitmentFor(otro)}));
+      carry.offer(env(MeshType.sosCancel, payload: {sosSecretKey: otro}));
+      expect(carry.pending.map((p) => p.msgId), [1]);
+    });
+
+    test('no vuelve a cargar una copia atrasada de un SOS cancelado', () {
+      carry.offer(env(MeshType.sos));
+      carry.offer(env(MeshType.sosCancel));
+      carry.offer(env(MeshType.sos));
+      expect(carry.pending, isEmpty);
+    });
+
     test('el sosCancel de OTRO remitente no toca el SOS ajeno', () {
       carry.offer(env(MeshType.sos, sender: 'aaaa1111bbbb2222'));
       carry.offer(env(MeshType.sosCancel, sender: 'cccc3333dddd4444'));

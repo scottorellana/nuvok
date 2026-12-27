@@ -66,16 +66,118 @@ void main() {
       expect(store.accepts('nadie', newSosSecret()), isFalse);
     });
 
-    test('un SOS nuevo del mismo emisor renueva la huella', () {
+    test('el secreto de un SOS ya cerrado no vale para el siguiente', () {
       final store = SosCommitments();
       final primero = newSosSecret();
       store.remember('ana', sosCommitmentFor(primero));
+      expect(store.close('ana', primero), isTrue);
+      expect(store.isCalling('ana'), isFalse);
+
       final segundo = newSosSecret();
       store.remember('ana', sosCommitmentFor(segundo));
+      store.close('ana', primero);
+      expect(store.isCalling('ana'), isTrue);
 
-      expect(store.accepts('ana', segundo), isTrue);
-      expect(store.accepts('ana', primero), isFalse,
-          reason: 'el secreto de un SOS ya cerrado no vale para el siguiente');
+      store.close('ana', segundo);
+      expect(store.isCalling('ana'), isFalse);
+    });
+
+    test('cerrar un SOS no cierra otro que siga abierto con ese nombre', () {
+      final store = SosCommitments();
+      final ana = newSosSecret();
+      final otro = newSosSecret();
+      for (final orden in [
+        [ana, otro],
+        [otro, ana],
+      ]) {
+        final id = 'ana-${orden.indexOf(ana)}';
+        for (final s in orden) {
+          store.remember(id, sosCommitmentFor(s));
+        }
+        expect(store.close(id, otro), isTrue);
+        expect(store.isCalling(id), isTrue,
+            reason: 'da igual cuál llegó primero: Ana sigue pidiendo auxilio');
+        expect(store.close(id, ana), isTrue);
+        expect(store.isCalling(id), isFalse);
+      }
+    });
+
+    test('repetir una cancelación no cambia nada', () {
+      final store = SosCommitments();
+      final s = newSosSecret();
+      store.remember('ana', sosCommitmentFor(s));
+      expect(store.close('ana', s), isTrue);
+      expect(store.close('ana', s), isFalse);
+      expect(store.isCalling('ana'), isFalse);
+    });
+
+    test('la cancelación que llega antes que su SOS también lo cierra', () {
+      final store = SosCommitments();
+      final s = newSosSecret();
+      expect(store.close('ana', s), isFalse);
+      expect(store.remember('ana', sosCommitmentFor(s)), isFalse);
+      expect(store.isCalling('ana'), isFalse);
+    });
+
+    test('cancelaciones inventadas no cierran ni impiden abrir un SOS', () {
+      final store = SosCommitments();
+      final ana = newSosSecret();
+      for (var i = 0; i < SosCommitments.maxPerSender * 3; i++) {
+        store.close('ana', newSosSecret());
+      }
+      store.remember('ana', sosCommitmentFor(ana));
+      for (var i = 0; i < SosCommitments.maxPerSender * 3; i++) {
+        store.close('ana', newSosSecret());
+      }
+      expect(store.isCalling('ana'), isTrue);
+      expect(store.close('ana', ana), isTrue);
+    });
+
+    test('al llenarse olvida primero el cancelado más antiguo', () {
+      final store = SosCommitments();
+      final viejos = [
+        for (var i = 0; i <= SosCommitments.maxPerSender; i++) newSosSecret()
+      ];
+      for (final s in viejos) {
+        store.remember('ana', sosCommitmentFor(s));
+        store.close('ana', s);
+      }
+      expect(store.remember('ana', sosCommitmentFor(viejos.last)), isFalse);
+      expect(store.remember('ana', sosCommitmentFor(viejos[1])), isFalse);
+    });
+
+    test('una copia atrasada de un SOS cerrado no lo reabre', () {
+      final store = SosCommitments();
+      final s = newSosSecret();
+      store.remember('ana', sosCommitmentFor(s));
+      store.close('ana', s);
+      store.remember('ana', sosCommitmentFor(s));
+      expect(store.isCalling('ana'), isFalse);
+    });
+
+    test('un SOS sin huella no lo puede cerrar nadie', () {
+      final store = SosCommitments();
+      final s = newSosSecret();
+      store.remember('ana', null);
+      store.remember('ana', sosCommitmentFor(s));
+      store.close('ana', s);
+      expect(store.isCalling('ana'), isTrue);
+    });
+
+    test('la memoria está acotada y al llenarse no se calla a nadie', () {
+      final store = SosCommitments();
+      final muchos = [
+        for (var i = 0; i < SosCommitments.maxPerSender + 5; i++) newSosSecret()
+      ];
+      for (final s in muchos) {
+        store.remember('ana', sosCommitmentFor(s));
+      }
+      final ana = newSosSecret();
+      store.remember('ana', sosCommitmentFor(ana));
+      for (final s in muchos) {
+        store.close('ana', s);
+      }
+      expect(store.isCalling('ana'), isTrue);
     });
 
     test('una huella vacía no borra la que ya había', () {

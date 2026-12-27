@@ -7,7 +7,12 @@ import 'dart:typed_data';
 
 class MeshStore {
   MeshStore(this.dirPath) {
-    Directory(dirPath).createSync(recursive: true);
+    try {
+      Directory(dirPath).createSync(recursive: true);
+    } catch (_) {
+      // Sin historial, como el resto de esta clase: lanzar aquí impedía
+      // arrancar la malla, y con ella pedir auxilio.
+    }
   }
 
   final String dirPath;

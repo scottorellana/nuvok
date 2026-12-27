@@ -128,13 +128,21 @@ class MeshService {
       identity ??= MeshIdentity.ensureAuto(dirPath);
     } catch (e) {
       if (kDebugMode) debugPrint('malla sin identidad persistente: $e');
-      return;
+      if (!sosActive.value) return;
+      identity = MeshIdentity.auto();
+      _borrowedIdentity = true;
     }
     await start();
   }
 
+  /// Un SOS no espera a que vuelva el almacenamiento: sale con una identidad
+  /// de memoria, que se deja al cancelarlo para no pisar la guardada.
+  bool _borrowedIdentity = false;
+
   Future<void> setIdentity(String name) async {
-    final current = identity ?? MeshIdentity.load(dirPath);
+    final current = (_borrowedIdentity ? null : identity) ??
+        MeshIdentity.load(dirPath);
+    _borrowedIdentity = false;
     if (current == null) {
       identity = MeshIdentity.create(name)..save(dirPath);
     } else {
@@ -148,10 +156,13 @@ class MeshService {
   /// Reinicia la malla sin perder un SOS en curso. stop() lo apaga, y cambiar
   /// el nombre o la radio no es decir «estoy a salvo».
   Future<void> _restart() async {
-    final hadSos = sosActive.value;
-    if (running.value) await stop();
-    await start();
-    if (hadSos) await _emitSos();
+    if (running.value) await _stop(keepSos: true);
+    // Emitir ya arranca la malla, y no espera a una radio que se cuelgue.
+    if (sosActive.value) {
+      await _emitSos();
+    } else {
+      await start();
+    }
   }
 
   List<MeshChannel> _channelsFromDisk() => [
@@ -197,51 +208,93 @@ class MeshService {
     ]);
   }
 
-  bool _starting = false;
+  /// SOS ajenos que hicieron sonar la alarma. Vive aquí y no en el router:
+  /// cambiar de radio crea un router nuevo, y la alarma sigue sonando.
+  final _sosHeard = SosCommitments();
 
-  Future<void> start() async {
-    if (running.value || _starting) return;
-    _starting = true;
+  /// Arranque en curso. Quien pida arrancar mientras tanto espera a este.
+  Future<void>? _starting;
+
+  Future<void> start() {
+    if (running.value) return Future.value();
+    if (_starting case final current?) return current;
+    late final Future<void> mine;
+    mine = _start().whenComplete(() {
+      if (identical(_starting, mine)) _starting = null;
+    });
+    return _starting = mine;
+  }
+
+  Future<void> _start() async {
+    // Las radios se comparten: arrancarlas mientras se apagan las deja mudas.
+    // Con tope, por si una no termina de apagarse.
+    try {
+      await _stopping?.timeout(const Duration(seconds: 3));
+    } catch (_) {}
     // Radio consciente de la batería + servicio de segundo plano (Android):
     // sin esto la radio escanea a máxima potencia siempre y el SOS de un
     // vecino solo llega con la app abierta.
     MeshPowerController.instance.start();
     unawaited(MeshPowerController.instance.startBackgroundIfEnabled());
-    try {
-      identity ??= MeshIdentity.load(dirPath);
-      final id = identity;
-      if (id == null) return; // UI must onboard first
-      final transports =
-          _transportsOverride ?? defaultTransports(deviceId: id.id);
-      _activeTransports = transports;
-      final router = MeshRouter(
-        deviceId: id.id,
-        transports: transports,
-        channels: _channelsFromDisk(),
-        store: store,
-      );
-      _router = router;
-      await router.start();
-      _wireHealth(router);
-      _eventsSub = router.events.listen((e) {
-        _events.add(e);
-        _onEvent(e);
-      });
-      _scheduleBeaconTick(router);
-      // Iniciar timer de cleanup de ACKs
-      _startAckCleanupTimer();
-      // Retransmit unacked chats every few seconds so a lost datagram is
-      // resent until the peer confirms — reliable delivery over lossy WiFi.
-      _retryTimer?.cancel();
-      _retryTimer =
-          Timer.periodic(const Duration(seconds: 3), (_) => _retryUnacked());
-      running.value = true;
-      await _sendBeacon();
-      _triggerDiscoveryBurst();
-      _listenConnectivity();
-    } finally {
-      _starting = false;
+    identity ??= MeshIdentity.load(dirPath);
+    final id = identity;
+    if (id == null) return; // UI must onboard first
+    final transports =
+        _transportsOverride ?? defaultTransports(deviceId: id.id);
+    _activeTransports = transports;
+    final router = MeshRouter(
+      deviceId: id.id,
+      transports: transports,
+      channels: _channelsFromDisk(),
+      store: store,
+    );
+    _router = router;
+    await router.start();
+    if (!identical(_router, router)) {
+      // La apagaron mientras arrancaba: que no quede una radio encendida.
+      for (final t in transports) {
+        await t.stop();
+      }
+      return;
     }
+    _wireHealth(router);
+    _eventsSub = router.events.listen((e) {
+      if (!_admitSos(e)) return;
+      _events.add(e);
+      _onEvent(e);
+    });
+    _scheduleBeaconTick(router);
+    // Iniciar timer de cleanup de ACKs
+    _startAckCleanupTimer();
+    // Retransmit unacked chats every few seconds so a lost datagram is
+    // resent until the peer confirms — reliable delivery over lossy WiFi.
+    _retryTimer?.cancel();
+    _retryTimer =
+        Timer.periodic(const Duration(seconds: 3), (_) => _retryUnacked());
+    running.value = true;
+    await _sendBeacon();
+    _triggerDiscoveryBurst();
+    _listenConnectivity();
+    await _sendSosCancel();
+  }
+
+  /// Decide si un SOS ajeno llega a la alarma, al diálogo y al aviso del
+  /// sistema. Primero descarta los campos mal formados: uno que rompiera a
+  /// medio camino contaría como SOS abierto sin que nadie lo hubiera visto.
+  bool _admitSos(MeshEvent e) {
+    if (e.envelope.type != MeshType.sos) return true;
+    final body = e.payload;
+    body.removeWhere((key, value) => switch (key) {
+          'lat' => value is! num || !(value.abs() <= 90),
+          'lon' => value is! num || !(value.abs() <= 180),
+          'acc' => value is! num,
+          'note' || sosCommitmentKey => value is! String,
+          _ => false,
+        });
+    if (e.envelope.senderId == identity?.id) return true;
+    // false: copia atrasada de un SOS que ya se canceló.
+    return _sosHeard.remember(
+        e.envelope.senderId, body[sosCommitmentKey] as String?);
   }
 
   StreamSubscription<List<ConnectivityResult>>? _connSub;
@@ -316,7 +369,21 @@ class MeshService {
     _triggerDiscoveryBurst();
   }
 
-  Future<void> stop() async {
+  /// Apagado en curso.
+  Future<void>? _stopping;
+
+  Future<void> stop() => _stop();
+
+  /// Lo que se ve y por donde se emite cambia ya, no al terminar: las radios
+  /// tardan en apagarse, y un SOS o un «estoy a salvo» dado mientras tanto se
+  /// perdía en ellas.
+  Future<void> _stop({bool keepSos = false}) {
+    final router = _router;
+    _router = null;
+    _starting = null;
+    running.value = false;
+    if (!keepSos) sosActive.value = false;
+    sharingPosition.value = false;
     _beaconTimer?.cancel();
     _sosTimer?.cancel();
     _positionTimer?.cancel();
@@ -328,21 +395,25 @@ class MeshService {
     _discoveryTimers.clear();
     _beaconTimer =
         _sosTimer = _positionTimer = _ackCleanupTimer = _retryTimer = null;
-    await _eventsSub?.cancel();
-    _eventsSub = null;
-    await _connSub?.cancel();
-    _connSub = null;
     for (final entry in _healthListeners.entries) {
       entry.key.removeListener(entry.value);
     }
     _healthListeners.clear();
     _activeTransports = const [];
     transportHealths.value = const [];
-    await _router?.stop();
-    _router = null;
-    running.value = false;
-    sosActive.value = false;
-    sharingPosition.value = false;
+    final events = _eventsSub;
+    final connectivity = _connSub;
+    _eventsSub = null;
+    _connSub = null;
+    final before = _stopping;
+    return _stopping = () async {
+      try {
+        await before;
+      } catch (_) {}
+      await events?.cancel();
+      await connectivity?.cancel();
+      await router?.stop();
+    }();
   }
 
   Future<MeshEnvelope> _envelope(
@@ -596,9 +667,44 @@ class MeshService {
   /// every minute until cancelled. Reaches every Nuvok in range,
   /// authenticated or not.
   /// Secreto del SOS en curso. Solo su huella viaja por el aire; revelarlo es
-  /// lo único que autoriza a apagar este SOS. Vive en memoria porque el SOS
-  /// tampoco sobrevive a un reinicio de la app.
+  /// lo único que autoriza a apagar este SOS. Cada SOS estrena uno: al cancelar
+  /// se revela, y uno revelado lo puede repetir cualquiera.
   String? _sosSecret;
+
+  /// Secretos de mis últimos SOS, el actual incluido. Cancelar los revela
+  /// todos, porque puede haber quien siga con uno viejo sonando: el teléfono se
+  /// reinició en pleno SOS, o ese vecino no estaba al alcance cuando cancelé.
+  /// Se guardan en disco por lo primero.
+  List<String> _sosSecrets = [];
+  File get _sosSecretsFile => File('$dirPath/sos_secrets');
+
+  void _loadSosSecrets() {
+    var saved = const <String>[];
+    try {
+      saved = _sosSecretsFile.readAsLinesSync();
+    } catch (_) {
+      // Primer SOS, o el almacenamiento no está listo.
+    }
+    final all = {...saved.where((l) => l.isNotEmpty), ..._sosSecrets}.toList();
+    // Los que un receptor llega a recordar; más viejos no sirven de nada.
+    final extra = all.length - SosCommitments.maxPerSender;
+    _sosSecrets = extra > 0 ? all.sublist(extra) : all;
+  }
+
+  String _newSosSecret() {
+    final secret = newSosSecret();
+    _sosSecrets.add(secret);
+    _loadSosSecrets();
+    try {
+      final tmp = File('${_sosSecretsFile.path}.tmp')
+        ..writeAsStringSync(_sosSecrets.join('\n'), flush: true);
+      tmp.renameSync(_sosSecretsFile.path);
+    } catch (_) {
+      // Sin disco el SOS sale igual; solo se pierde poder cerrarlo después de
+      // un reinicio.
+    }
+    return secret;
+  }
 
   /// Cuánto espera el primer SOS a la ubicación antes de salir sin ella. Si
   /// llega después, sale otro ya con coordenadas.
@@ -610,16 +716,13 @@ class MeshService {
 
   Future<void> startSos({String note = ''}) async {
     sosNote = note;
-    _sosSecret = newSosSecret();
+    _sosSecret ??= _newSosSecret();
     await _emitSos();
   }
 
   Future<void> _emitSos() async {
     sosActive.value = true;
     MeshPowerController.instance.setSosActive(true);
-    // Con la malla pausada (ahorro de batería) no habría por dónde emitir y la
-    // pantalla diría «SOS activo» sin que saliera nada.
-    if (!running.value) await ensureStartedAuto();
     // El temporizador va antes: si la primera emisión falla, las demás siguen.
     _sosTimer?.cancel();
     _sosTimer =
@@ -645,7 +748,14 @@ class MeshService {
     await router.broadcast(await _envelope(
       MeshChannel.emergency,
       MeshType.sos,
-      {'note': note, 'lat': lat, 'lon': lon},
+      {
+        'note': note,
+        'lat': lat,
+        'lon': lon,
+        // Con el SOS apagado también lleva huella: sin ella nadie podría
+        // cerrar esta alarma.
+        sosCommitmentKey: sosCommitmentFor(_sosSecret ?? _newSosSecret()),
+      },
       hopLimit: 5,
     ));
     return true;
@@ -653,6 +763,20 @@ class MeshService {
 
   Future<void> _broadcastSos({Duration fixWait = sosFixWait}) async {
     if (!sosActive.value) return;
+    // Con la malla pausada (ahorro de batería) no habría por dónde emitir y la
+    // pantalla diría «SOS activo» sin que saliera nada. Si no arranca, se
+    // reintenta en cada ciclo; si una radio se cuelga, se emite por las demás.
+    if (!running.value) {
+      try {
+        final started = ensureStartedAuto();
+        await started.timeout(const Duration(seconds: 5), onTimeout: () {
+          // En cuanto esté lista, sale otro: no hay que esperar al ciclo.
+          unawaited(started.then((_) => _broadcastSos()).catchError((_) {}));
+        });
+      } catch (e) {
+        if (kDebugMode) debugPrint('SOS sin malla, se reintenta: $e');
+      }
+    }
     final secret = _sosSecret;
     final pending = LocationService.current();
     var late = false;
@@ -706,15 +830,40 @@ class MeshService {
     if (last != null) sosReceipts.clear('${identity?.id}:$last');
     _lastSosMsgId = null;
     MeshPowerController.instance.setSosActive(false);
+    _sosSecret = null;
+    _loadSosSecrets();
+    _toReveal = _sosSecrets.reversed.toList();
+    await _sendSosCancel();
+    if (_borrowedIdentity && _sosSecret == null) {
+      _borrowedIdentity = false;
+      final stopped = stop();
+      identity = null;
+      _store = null;
+      await stopped;
+      await ensureStartedAuto();
+    }
+  }
+
+  /// Secretos por revelar. Si la malla está parada o reiniciándose cuando se
+  /// cancela, esperan a que arranque: si no, la alarma de los demás seguiría
+  /// sonando. Se copian al cancelar para no revelar nunca el de un SOS nuevo.
+  List<String> _toReveal = const [];
+
+  Future<void> _sendSosCancel() async {
     final router = _router;
     if (identity == null || router == null) return;
-    final secret = _sosSecret;
-    _sosSecret = null;
-    await router.broadcast(await _envelope(
-        MeshChannel.emergency,
-        MeshType.sosCancel,
-        {'ok': true, if (secret != null) sosSecretKey: secret},
-        hopLimit: 5));
+    final secrets = _toReveal;
+    // Si la malla aún arranca, sale ya por la radio que esté lista y otra vez
+    // cuando lo estén todas.
+    if (running.value) _toReveal = const [];
+    for (final secret in secrets) {
+      // Volvió a pedir auxilio: su próxima cancelación los revelará todos. Las
+      // versiones sin huella tomarían estas por suyas y callarían el SOS nuevo.
+      if (_sosSecret != null) return;
+      await router.broadcast(await _envelope(MeshChannel.emergency,
+          MeshType.sosCancel, {'ok': true, sosSecretKey: secret},
+          hopLimit: 5));
+    }
   }
 
   /// Periodically shares our GPS position on every joined channel so the
@@ -791,12 +940,11 @@ class MeshService {
         // senderId de la víctima y callar su alarma en todos los teléfonos
         // de la zona, borrarla del mapa y descartarla del store-and-forward.
         // La víctima seguiría emitiendo cada 60 s creyendo que grita.
-        final secret =
-            emergencyStringField(e.envelope.payload, sosSecretKey);
-        if (!(_router?.sosCommitments.accepts(e.envelope.senderId, secret) ??
-            false)) {
-          break;
-        }
+        final secret = e.payload[sosSecretKey];
+        if (secret is! String) break;
+        if (!_sosHeard.close(e.envelope.senderId, secret)) break;
+        // Cerró ese SOS, pero puede quedar otro abierto con el mismo senderId.
+        if (_sosHeard.isCalling(e.envelope.senderId)) break;
         PositionStore.instance.clearSos(e.envelope.senderId);
         // Quitar SOLO a quien canceló. Antes se comparaba por senderName y se
         // llamaba a silence(): dos vecinos llamados igual se confundían, y

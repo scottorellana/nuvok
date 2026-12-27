@@ -44,8 +44,9 @@ Lo que cruza una de estas líneas llega sin probar, aunque parezca de otro Nuvok
 - **EMERGENCIA:** en claro. Cualquiera lo lee y cualquiera puede escribir en él.
   El remitente es un dato sin probar: no le des autoridad a nadie por su
   identificador.
-- **Cancelar un SOS** tiene que exigir el secreto cuya huella viajó en ese SOS.
-  Sin huella conocida, la cancelación se rechaza.
+- **Cancelar un SOS** tiene que exigir el secreto cuya huella viajó en ese SOS, y
+  cierra solo ese. Sin huella conocida, la cancelación se rechaza. Un secreto
+  revelado no se usa nunca en otro SOS: lo puede repetir cualquiera.
 - **Relevar no es leer:** un equipo pasa mensajes de canales que no conoce sin
   poder abrirlos. De lo ajeno, solo guarda los SOS para entregarlos después,
   hasta 30 minutos y 20 mensajes.

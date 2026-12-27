@@ -65,7 +65,8 @@ class _SosBeaconPageState extends State<SosBeaconPage> {
       if (lvl <= 3 && !_burstSent) {
         _burstSent = true;
         final fix = await LocationService.current();
-        if (fix.isOk) {
+        // Pudo decir «estoy a salvo» mientras se esperaba el GPS.
+        if (fix.isOk && MeshService.instance.sosActive.value) {
           await MeshService.instance.sendLastPositionBurst(
             lat: fix.position!.latitude,
             lon: fix.position!.longitude,

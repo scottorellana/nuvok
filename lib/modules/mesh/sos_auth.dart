@@ -62,33 +62,79 @@ bool sosCancelIsAuthentic({String? commitment, String? secret}) {
 
 /// Huellas de los SOS que este equipo ha oído, por senderId.
 ///
-/// Vive aquí y no en la alarma porque también la necesita el store-and-forward:
-/// el nodo que LLEVA el SOS de alguien fuera de rango tiene que poder decidir
-/// si lo suelta, y esa decisión es irreversible para esa persona.
+/// Solo se abre con un SOS que va a sonar: uno que nadie vio no puede impedir
+/// que se apague la alarma.
+///
+/// Cada huella es un SOS distinto. El nombre y el senderId son datos sin
+/// probar, así que dos huellas con el mismo senderId no se reemplazan: cada una
+/// se cierra con su propio secreto, y la persona deja de pedir auxilio cuando
+/// no le queda ninguna abierta. No caducan porque la alarma y la marca del mapa
+/// tampoco: si se olvidara una huella antes que su alarma, nadie podría
+/// comprobar quién la apaga.
 class SosCommitments {
-  final Map<String, String> _bySender = {};
+  /// Tope por remitente, para que nadie llene la memoria. Un teléfono usa la
+  /// misma huella mientras dure su SOS; ocho es de sobra.
+  static const int maxPerSender = 8;
 
-  /// Registra la huella del SOS de [senderId].
-  ///
-  /// Las repeticiones del mismo emisor traen la misma huella mientras dure el
-  /// SOS; si empieza uno nuevo (tras cancelar), la huella se renueva y esta
-  /// sobrescritura es la correcta.
-  void remember(String senderId, String? commitment) {
-    if (commitment == null || commitment.isEmpty) return;
-    _bySender[senderId] = commitment;
+  /// Hueco de los SOS que nadie puede cerrar: los que llegan sin huella y los
+  /// que ya no caben.
+  static const _unclosable = '';
+
+  /// senderId → huella → ¿sigue abierto?
+  final Map<String, Map<String, bool>> _bySender = {};
+
+  /// Registra la huella del SOS de [senderId]. Devuelve si ese SOS sigue
+  /// abierto: false es una copia atrasada de uno que ya se canceló.
+  bool remember(String senderId, String? commitment) {
+    final heard = _bySender.putIfAbsent(senderId, () => {});
+    final key = commitment ?? _unclosable;
+    if (heard.containsKey(key)) return heard[key]!;
+    _makeRoom(heard);
+    // Lleno de SOS abiertos: no se suelta ninguno para hacer sitio. El que no
+    // cabe queda como imposible de cerrar, que es equivocarse hacia el lado de
+    // seguir buscando a la persona.
+    heard[heard.length >= maxPerSender ? _unclosable : key] = true;
+    return true;
   }
 
-  String? commitmentFor(String senderId) => _bySender[senderId];
-
-  /// ¿Se acepta esta cancelación de [senderId]?
+  /// ¿[secret] es el de algún SOS oído de [senderId]?
   bool accepts(String senderId, String? secret) =>
-      sosCancelIsAuthentic(commitment: _bySender[senderId], secret: secret);
+      _bySender[senderId]?.keys.any(
+          (c) => sosCancelIsAuthentic(commitment: c, secret: secret)) ??
+      false;
 
-  void forget(String senderId) => _bySender.remove(senderId);
+  /// Suelta el cerrado más antiguo si no cabe otro. Los abiertos, nunca.
+  static void _makeRoom(Map<String, bool> heard) {
+    if (heard.length < maxPerSender) return;
+    for (final key in heard.keys) {
+      if (heard[key]!) continue;
+      heard.remove(key);
+      return;
+    }
+  }
 
-  void clear() => _bySender.clear();
+  /// Cierra el SOS de [senderId] que abrió [secret], y solo ese. Devuelve si
+  /// estaba abierto.
+  ///
+  /// Uno que aún no se oyó también queda cerrado: alguien puede traerlo después
+  /// de la cancelación. Nadie puede cerrar así el SOS de otra persona, porque
+  /// hace falta su secreto.
+  bool close(String senderId, String? secret) {
+    if (secret == null || secret.isEmpty) return false;
+    final heard = _bySender.putIfAbsent(senderId, () => {});
+    final key = sosCommitmentFor(secret);
+    final wasOpen = heard[key] ?? false;
+    if (!heard.containsKey(key)) {
+      _makeRoom(heard);
+      if (heard.length >= maxPerSender) return false;
+    }
+    heard[key] = false;
+    return wasOpen;
+  }
 
-  int get length => _bySender.length;
+  /// ¿Le queda a [senderId] algún SOS sin cancelar?
+  bool isCalling(String senderId) =>
+      _bySender[senderId]?.values.any((open) => open) ?? false;
 }
 
 /// Lee un campo del payload EN CLARO del canal de emergencia.

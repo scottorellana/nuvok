@@ -22,6 +22,7 @@ class CarriedMessage {
   CarriedMessage({
     required this.msgId,
     required this.senderId,
+    required this.commitment,
     required this.type,
     required this.bytes,
     required this.heardAt,
@@ -29,6 +30,9 @@ class CarriedMessage {
 
   final int msgId;
   final String senderId;
+
+  /// Huella del SOS al que pertenece; null si llegó sin ella.
+  final String? commitment;
   final MeshType type;
   final Uint8List bytes;
   final DateTime heardAt;
@@ -54,38 +58,35 @@ class SosCarry {
     return List.unmodifiable(_carried);
   }
 
-  /// Huellas de los SOS que hemos oído. Sin esto, cualquiera que oyera un SOS
-  /// podía reemitir un `sosCancel` con el senderId de la víctima y hacer que
-  /// soltáramos su mensaje — y para una persona que ya quedó fuera de rango,
-  /// ese borrado es irreversible: el rescatista que pase después no lo recibe.
-  final SosCommitments commitments = SosCommitments();
+  /// Huellas de SOS ya cancelados, para no volver a cargar una copia atrasada.
+  /// Entrar aquí exige el secreto, que nunca se usa en otro SOS.
+  final Set<String> _closed = {};
+  static const int _maxClosed = 100;
 
   /// Ofrece un sobre ajeno recién oído. Decide solo si vale la pena llevarlo.
   void offer(MeshEnvelope env) {
-    // Una cancelación no se lleva: se usa para DEJAR de llevar. Pero solo si
-    // la firmó quien lanzó el SOS.
+    // Una cancelación no se lleva: se usa para DEJAR de llevar, y solo el SOS
+    // que abrió ese secreto. Soltar el de alguien que ya quedó fuera de rango
+    // es irreversible: el rescatista que pase después no lo recibe.
     if (env.type == MeshType.sosCancel) {
       final secret = emergencyStringField(env.payload, sosSecretKey);
-      if (!commitments.accepts(env.senderId, secret)) return;
-      _carried.removeWhere(
-          (m) => m.type == MeshType.sos && m.senderId == env.senderId);
-      // La huella NO se olvida aquí. El mismo sobre sigue camino hacia la
-      // alarma y el mapa, que vuelven a validarlo: consumirla en el primero
-      // que la mira dejaba sin verificar a los siguientes, y una cancelación
-      // legítima terminaba rechazada. Guardarla es barato (una entrada por
-      // persona que ha pedido auxilio) y un SOS nuevo la renueva.
+      if (secret == null) return;
+      _carried.removeWhere((m) =>
+          m.senderId == env.senderId &&
+          sosCancelIsAuthentic(commitment: m.commitment, secret: secret));
+      if (_closed.length >= _maxClosed) _closed.remove(_closed.first);
+      _closed.add(sosCommitmentFor(secret));
       return;
     }
     if (env.type != MeshType.sos) return;
-    // Recordar la huella ANTES del filtro de duplicados: la primera copia que
-    // llega es la que la trae, y las repeticiones cada 60 s la renuevan.
-    commitments.remember(
-        env.senderId, emergencyStringField(env.payload, sosCommitmentKey));
+    final commitment = emergencyStringField(env.payload, sosCommitmentKey);
+    if (_closed.contains(commitment)) return;
     if (_carried.any((m) => m.msgId == env.msgId)) return;
 
     _carried.add(CarriedMessage(
       msgId: env.msgId,
       senderId: env.senderId,
+      commitment: commitment,
       type: env.type,
       bytes: env.encode(),
       heardAt: _clock(),

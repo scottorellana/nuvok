@@ -43,7 +43,18 @@ class LocationResult {
 class LocationService {
   /// Ensures location services are on and permission is granted, prompting
   /// the user if needed. Returns the resolved status.
+  ///
+  /// Nunca lanza. Linux no tiene lector de ubicación, y Android y iPhone lanzan
+  /// si ya hay un diálogo de permiso abierto; un SOS no puede perderse por eso.
   static Future<LocationStatus> ensurePermission() async {
+    try {
+      return await _ensurePermission();
+    } catch (_) {
+      return LocationStatus.unavailable;
+    }
+  }
+
+  static Future<LocationStatus> _ensurePermission() async {
     if (!await Geolocator.isLocationServiceEnabled()) {
       return LocationStatus.servicesDisabled;
     }

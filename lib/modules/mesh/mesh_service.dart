@@ -142,10 +142,16 @@ class MeshService {
         ..name = name
         ..save(dirPath);
     }
-    if (running.value) {
-      await stop();
-    }
+    await _restart();
+  }
+
+  /// Reinicia la malla sin perder un SOS en curso. stop() lo apaga, y cambiar
+  /// el nombre o la radio no es decir «estoy a salvo».
+  Future<void> _restart() async {
+    final hadSos = sosActive.value;
+    if (running.value) await stop();
     await start();
+    if (hadSos) await _emitSos();
   }
 
   List<MeshChannel> _channelsFromDisk() => [
@@ -182,10 +188,7 @@ class MeshService {
 
   Future<void> setLoraEnabled(bool enabled) async {
     await NuvokLibrary.instance.saveSetting('meshLoraEnabled', enabled);
-    if (running.value) {
-      await stop();
-      await start();
-    }
+    if (running.value) await _restart();
   }
 
   void _saveChannels() {
@@ -597,18 +600,31 @@ class MeshService {
   /// tampoco sobrevive a un reinicio de la app.
   String? _sosSecret;
 
+  /// Cuánto espera el primer SOS a la ubicación antes de salir sin ella. Si
+  /// llega después, sale otro ya con coordenadas.
+  static const sosFirstFixWait = Duration(seconds: 2);
+
+  /// Tope de los siguientes. El GPS ya se rinde a los 15 s, pero un diálogo de
+  /// permiso sin contestar no se rinde nunca.
+  static const sosFixWait = Duration(seconds: 20);
+
   Future<void> startSos({String note = ''}) async {
     sosNote = note;
     _sosSecret = newSosSecret();
+    await _emitSos();
+  }
+
+  Future<void> _emitSos() async {
     sosActive.value = true;
     MeshPowerController.instance.setSosActive(true);
     // Con la malla pausada (ahorro de batería) no habría por dónde emitir y la
     // pantalla diría «SOS activo» sin que saliera nada.
     if (!running.value) await ensureStartedAuto();
-    await _broadcastSos();
+    // El temporizador va antes: si la primera emisión falla, las demás siguen.
     _sosTimer?.cancel();
     _sosTimer =
         Timer.periodic(const Duration(seconds: 60), (_) => _broadcastSos());
+    await _broadcastSos(fixWait: sosFirstFixWait);
   }
 
   /// Burst final de posición: cuando la batería agoniza, un último SOS con
@@ -635,10 +651,28 @@ class MeshService {
     return true;
   }
 
-  Future<void> _broadcastSos() async {
+  Future<void> _broadcastSos({Duration fixWait = sosFixWait}) async {
+    if (!sosActive.value) return;
+    final secret = _sosSecret;
+    final pending = LocationService.current();
+    var late = false;
+    final fix = await pending.timeout(fixWait, onTimeout: () {
+      late = true;
+      return LocationResult(LocationStatus.unavailable);
+    });
+    await _sendSos(fix, secret);
+    if (!late) return;
+    unawaited(pending.then((fix) async {
+      if (fix.isOk) await _sendSos(fix, secret);
+    }));
+  }
+
+  /// [secret] dice a qué SOS pertenece: si se canceló o se lanzó otro mientras
+  /// se esperaba la ubicación, no se emite nada.
+  Future<void> _sendSos(LocationResult fix, String? secret) async {
     final router = _router;
-    if (identity == null || router == null || !sosActive.value) return;
-    final fix = await LocationService.current();
+    if (identity == null || router == null) return;
+    if (!sosActive.value || _sosSecret != secret) return;
     sosHasPosition.value = fix.isOk;
     final env = await _envelope(
       MeshChannel.emergency,
@@ -646,7 +680,7 @@ class MeshService {
       {
         'note': sosNote ?? '',
         // Huella del secreto: quien no lo tenga no puede apagar este SOS.
-        if (_sosSecret != null) sosCommitmentKey: sosCommitmentFor(_sosSecret!),
+        if (secret != null) sosCommitmentKey: sosCommitmentFor(secret),
         if (fix.isOk) 'lat': fix.position!.latitude,
         if (fix.isOk) 'lon': fix.position!.longitude,
         if (fix.isOk) 'acc': fix.position!.accuracy,

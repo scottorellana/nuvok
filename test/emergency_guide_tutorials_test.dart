@@ -84,6 +84,11 @@ void main() {
         infant.steps[1].captionEs.toLowerCase(), isNot(contains('dos dedos')));
     expect(infant.steps[1].captionEn.toLowerCase(),
         isNot(contains('two fingers')));
+    // El dibujo solo no dice dónde ni con qué: lo tiene que decir el pie.
+    expect(infant.steps[1].captionEs, contains('solo con la base'));
+    expect(infant.steps[1].captionEs,
+        contains('debajo de la línea de los pezones'));
+    expect(infant.steps[2].captionEs, contains('boca y nariz'));
     expect(choking.steps[0].captionEs, contains('5'));
     expect(choking.steps[1].captionEs, contains('5'));
     expect(bleeding.steps[2].captionEs, contains('5–7 cm por encima'));

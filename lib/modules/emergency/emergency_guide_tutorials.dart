@@ -2627,39 +2627,58 @@ class EmergencyGuideTutorials {
         EmergencyGuideTutorialStep(
           number: 1,
           captions: {
-            "es": "Comprueba respuesta y deja la cabeza neutral",
-            "en": "Check response and keep the head neutral",
-            "pt": "Verifique a resposta e mantenha a cabeça neutra",
-            "fr": "Vérifiez la réponse et gardez la tête en position neutre",
-            "zh": "检查反应并保持头部中立位",
-            "ja": "反応を確認し、頭を中立位に保つ",
-            "ht": "Tcheke repons lan epi kenbe tèt la net",
+            "es":
+                "Llámalo y toca suavemente la planta del pie; deja la cabeza neutral",
+            "en":
+                "Call out and gently tap the sole of the foot; keep the head neutral",
+            "pt":
+                "Chame o bebê e toque suavemente a planta do pé; mantenha a cabeça neutra",
+            "fr":
+                "Appelez-le et touchez doucement la plante du pied ; gardez la tête en position neutre",
+            "zh":
+                "呼唤婴儿并轻轻触碰足底；保持头部中立位",
+            "ja":
+                "声をかけ、足の裏にやさしく触れる。頭は中立位に保つ",
+            "ht":
+                "Rele tibebe a epi manyen pla pye li dousman; kenbe tèt la nan pozisyon net",
           },
         ),
         EmergencyGuideTutorialStep(
           number: 2,
           captions: {
-            "es": "Comprime con la base de una mano en el centro del pecho",
+            "es":
+                "Comprime solo con la base de una mano en el centro del pecho, justo debajo de la línea de los pezones",
             "en":
-                "Compress with the heel of one hand at the center of the chest",
-            "pt": "Comprima com a base de uma mão no centro do peito",
-            "fr": "Comprimez avec le talon d’une main au centre de la poitrine",
-            "zh": "用一只手的掌根按压胸部中央",
-            "ja": "片手の手掌基部で胸の中央を圧迫する",
-            "ht": "Konprime sant pwatrin lan ak baz yon sèl men",
+                "Compress with only the heel of one hand at the center of the chest, just below the nipple line",
+            "pt":
+                "Comprima apenas com a base de uma mão no centro do peito, logo abaixo da linha dos mamilos",
+            "fr":
+                "Comprimez uniquement avec le talon d’une main au centre de la poitrine, juste sous la ligne des mamelons",
+            "zh":
+                "只用一只手的掌根按压胸部中央、乳头连线正下方",
+            "ja":
+                "片手の手掌基部だけで、胸の中央、乳頭線のすぐ下を圧迫する",
+            "ht":
+                "Konprime sèlman ak baz yon men nan sant pwatrin lan, jis anba liy pwent tete yo",
           },
         ),
         EmergencyGuideTutorialStep(
           number: 3,
           captions: {
-            "es": "Da ventilación suave: solo debe elevarse el pecho",
-            "en": "Give a gentle breath for slight chest rise",
-            "pt": "Faça uma ventilação suave: apenas o peito deve se elevar",
+            "es":
+                "Con la cabeza neutral, sella boca y nariz con tu boca y da aire suave, solo hasta que el pecho se eleve",
+            "en":
+                "With the head neutral, seal the mouth and nose with your mouth and give a gentle breath, only until the chest rises",
+            "pt":
+                "Com a cabeça neutra, sele boca e nariz com sua boca e sopre suavemente, somente até o peito se elevar",
             "fr":
-                "Donnez une insufflation douce : seule la poitrine doit se soulever",
-            "zh": "给予轻柔通气：只应使胸部抬起",
-            "ja": "やさしく人工呼吸を行う：胸だけが上がるようにする",
-            "ht": "Bay yon souf dousman: se sèlman pwatrin lan ki dwe leve",
+                "Tête en position neutre, scellez la bouche et le nez avec votre bouche et insufflez doucement, seulement jusqu’à ce que la poitrine se soulève",
+            "zh":
+                "保持头部中立位，用你的口封住婴儿口鼻，轻柔吹气，只到胸部抬起为止",
+            "ja":
+                "頭を中立位に保ち、自分の口で口と鼻を覆って密着させ、胸が上がるまでだけやさしく息を吹き込む",
+            "ht":
+                "Ak tèt la nan pozisyon net, sele bouch ak nen li ak bouch ou epi soufle dousman, sèlman jiskaske pwatrin lan monte",
           },
         ),
       ],

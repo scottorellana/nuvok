@@ -107,10 +107,13 @@ class NuvokApp extends StatelessWidget {
           ),
         ),
       ),
-      home: LocaleProvider(
+      // Por encima del Navigator, no dentro de `home`: así lo heredan también
+      // las pantallas, diálogos y hojas que se abren después.
+      builder: (context, child) => LocaleProvider(
         service: LocaleService.instance,
-        child: AppLifecycleCleanup(child: HomeShell(firstRun: firstRun)),
+        child: child!,
       ),
+      home: AppLifecycleCleanup(child: HomeShell(firstRun: firstRun)),
       ),
     );
   }

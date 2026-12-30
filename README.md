@@ -33,6 +33,26 @@ días sin internet: Nuvok existe para el momento en que la red desaparece.
 
 ---
 
+## Estado del proyecto
+
+Versión del código: **0.6.1** (agosto de 2026). Lo que cambió en cada una está en
+[CHANGELOG.md](CHANGELOG.md).
+
+| Plataforma | Cómo se consigue hoy | Probada en equipo real |
+|---|---|---|
+| macOS (Apple Silicon) | compilándola; la venta en nuvok.org dice «Muy pronto» | sí |
+| Android | compilándola, igual que macOS | medida en emulador; no consta en un teléfono |
+| iPhone | compilándola con una Mac | sí |
+| Windows, Linux | compilándola | todavía no |
+
+Los archivos de [Releases](https://github.com/scottorellana/nuvok/releases) son de julio
+(v0.1.1 a v0.2.1, cuando la app se llamaba Prepper Pad) y no traen lo que cuenta esta página.
+
+<sub>README revisado el 30 de diciembre de 2026 contra el código. Todo cambio importante lo
+actualiza en el mismo PR: [AGENTS.md](AGENTS.md).</sub>
+
+---
+
 ## Instalar Nuvok
 
 La app se instala **ligera**; el contenido pesado (IA, mapas, enciclopedia)
@@ -40,15 +60,15 @@ lo eliges después según tu equipo y tu región.
 
 ### 🖥 macOS (Apple Silicon)
 
-1. Descarga `Nuvok.dmg` desde [nuvok.org](https://nuvok.org) y verifica el
-   SHA-256 publicado junto al enlace.
+1. Consigue `Nuvok.dmg`: la venta en [nuvok.org](https://nuvok.org) aún no está abierta, así
+   que por ahora se arma con `./scripts/bootstrap.sh` y `./scripts/package_macos.sh`.
 2. Arrastra **Nuvok** a Aplicaciones.
 3. La primera vez: clic derecho → **Abrir**.
 
 ### 🤖 Android
 
-1. Descarga el `.apk` desde [nuvok.org](https://nuvok.org) (o recíbelo de
-   alguien que ya tenga Nuvok, ver abajo).
+1. Consigue el `.apk`: mientras no abra la venta en [nuvok.org](https://nuvok.org), compílalo
+   con `flutter build apk` tras el bootstrap (o recíbelo de alguien que ya tenga Nuvok, ver abajo).
 2. Ábrelo y permite "instalar apps de origen desconocido" cuando Android lo
    pida.
 
@@ -79,12 +99,13 @@ instala compilándola tú, con una Mac:
 4. En el iPhone: Ajustes → General → VPN y gestión de dispositivos →
    confía en tu certificado de desarrollador.
 
-Requisitos: iOS 13 o más nuevo. Funciona verificado en hardware real.
+Requisitos: iOS 14 o más nuevo. Funciona verificado en hardware real.
 
 ### 🪟 Windows / 🐧 Linux
 
-Compilan en CI y la IA usa `llama-server` como proceso local; aún están
-pendientes de verificación en hardware real. Instrucciones en
+La IA usa `llama-server` como proceso local. Aún están pendientes de
+verificación en hardware real. El workflow `build.yml` las compila solo a mano o con un
+tag; la última corrida completa en verde es del 3 de julio de 2026. Instrucciones en
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
@@ -97,7 +118,7 @@ y **nada de lo que preguntas sale del dispositivo**.
 1. Abre Nuvok y toca **Asistente IA** en la barra inferior.
 2. Toca **Descargar**. No necesitas saber de modelos: la app mide la memoria
    de tu equipo y elige sola el mejor que aguanta.
-3. Espera la descarga con WiFi (0.5–3.4 GB según tu equipo; se verifica con
+3. Espera la descarga con WiFi (0.5–5.3 GB según tu equipo; se verifica con
    SHA-256 y se reanuda si se corta). **Esta es la única vez que se necesita
    internet.**
 4. Listo. Activa el modo avión y pregunta: los especialistas responden usando
@@ -105,11 +126,16 @@ y **nada de lo que preguntas sale del dispositivo**.
 
 Qué esperar según tu equipo:
 
-| Tu equipo | Modelo que la app elige | Descarga | Cómo responde |
+| Memoria libre | Modelo que la app elige | Descarga | Cómo responde |
 |---|---|---|---|
-| iPhone con 8 GB de RAM (15 Pro o más nuevo) y Macs | Gemma 4 E2B | 3.4 GB | Nivel especialista, ~100 tokens/s medidos en un 15 Pro |
-| La mayoría de iPhones y Androids recientes | Qwen 2.5 1.5B | 1.1 GB | Coherente y útil |
-| Equipos con poca memoria | Qwen 2.5 0.5B | 0.5 GB | Básico: respuestas cortas, guías literales |
+| Computadora con 6.7 GB o más | Gemma 4 E4B | 5.3 GB | El mejor especialista del catálogo |
+| 4.3 GB o más | Gemma 4 E2B | 3.4 GB | Nivel especialista, ~100 tokens/s medidos en un iPhone 15 Pro |
+| 3.3 GB o más | Gemma 4 E2B QAT | 2.6 GB | Equivalente al anterior en las cuatro preguntas médicas comparadas |
+| 1.4 GB o más | Qwen 3 1.7B | 1.1 GB | Coherente y útil |
+| Menos | Qwen 2.5 0.5B | 0.5 GB | Básico: respuestas cortas, guías literales |
+
+Cuenta la memoria **libre** en ese momento, no la total del equipo: el modelo puede ocupar
+hasta el 80 %. La lista vive en `lib/modules/ai/agents/model_catalog.dart`.
 
 En **Depósito → Modelos** puedes instalar otros (cada uno muestra su licencia
 antes de descargar). Los mismos pasos funcionan en Android y macOS.
@@ -156,9 +182,9 @@ Las medidas, el caso que ya nos falló una vez y cómo reproducirlo están en
 
 Las dos opciones son legítimas:
 
-- **Comprar en [nuvok.org](https://nuvok.org)** te da los binarios oficiales
-  firmados, actualizaciones y descargas rápidas de paquetes — y financia el
-  proyecto.
+- **Comprar en [nuvok.org](https://nuvok.org)** te dará los binarios oficiales
+  firmados, actualizaciones y descargas rápidas de paquetes — y financiará el
+  proyecto. Todavía no está abierto.
 - **Compilarla tú** es gratis y siempre lo será: el código completo está aquí
   bajo GPL. Instrucciones en [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -177,7 +203,7 @@ flutter run -d macos
 ```
 
 `bootstrap.sh` lo hace todo: dependencias, motores nativos (IA local con
-Metal incluida) y la suite de verificación (569 tests). Requisitos: Flutter
+Metal incluida) y la suite de verificación (más de 690 tests). Requisitos: Flutter
 y, en macOS, cmake. En Linux: `flutter run -d linux` (la IA usa un
 `llama-server` del sistema). Android: `flutter build apk` tras el bootstrap.
 
@@ -197,7 +223,7 @@ tu dispositivo debe poder demostrarlo. Cualquiera puede auditar el cifrado de
 la malla y verificar que la IA corre local. La GPL además asegura que las
 mejoras de la comunidad vuelvan a la comunidad.
 
-**Vender binarios es compatible con la GPL.** Nuvok se compra en nuvok.org;
+**Vender binarios es compatible con la GPL.** Los binarios oficiales se venderán en nuvok.org;
 la licencia obliga a entregar el código fuente a quien reciba el binario, no
 a regalar el binario.
 

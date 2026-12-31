@@ -33,6 +33,26 @@ days without internet: Nuvok exists for the moment the network disappears.
 
 ---
 
+## Project status
+
+Code version: **0.6.1** (August 2026). What changed in each version is in
+[CHANGELOG.md](CHANGELOG.md) (Spanish).
+
+| Platform | How to get it today | Tested on real hardware |
+|---|---|---|
+| macOS (Apple Silicon) | build it; sales at nuvok.org say "coming soon" | yes |
+| Android | build it, same as macOS | measured on an emulator; no record of a physical phone |
+| iPhone | build it with a Mac | yes |
+| Windows, Linux | build it | not yet |
+
+The files under [Releases](https://github.com/scottorellana/nuvok/releases) are from July
+(v0.1.1 to v0.2.1, when the app was called Prepper Pad) and lack what this page describes.
+
+<sub>README checked against the code on December 30, 2026. Every important change updates it
+in the same PR: [AGENTS.md](AGENTS.md).</sub>
+
+---
+
 ## Install Nuvok
 
 The app installs **light**; the heavy content (AI, maps, encyclopedia) is
@@ -40,15 +60,15 @@ yours to choose afterwards, based on your device and your region.
 
 ### 🖥 macOS (Apple Silicon)
 
-1. Download `Nuvok.dmg` from [nuvok.org](https://nuvok.org) and verify the
-   SHA-256 published next to the link.
+1. Get `Nuvok.dmg`: sales at [nuvok.org](https://nuvok.org) are not open yet, so for now
+   build it with `./scripts/bootstrap.sh` and `./scripts/package_macos.sh`.
 2. Drag **Nuvok** into Applications.
 3. First launch: right-click → **Open**.
 
 ### 🤖 Android
 
-1. Download the `.apk` from [nuvok.org](https://nuvok.org) (or get it from
-   someone who already has Nuvok — see below).
+1. Get the `.apk`: until sales open at [nuvok.org](https://nuvok.org), build it with
+   `flutter build apk` after the bootstrap (or get it from someone who already has Nuvok, see below).
 2. Open it and allow "install apps from unknown sources" when Android asks.
 
 **No internet?** Any Android phone with Nuvok can hand you the app: on the
@@ -78,12 +98,13 @@ install it by building it yourself, with a Mac:
 4. On the iPhone: Settings → General → VPN & Device Management → trust your
    developer certificate.
 
-Requirements: iOS 13 or newer. Verified working on real hardware.
+Requirements: iOS 14 or newer. Verified working on real hardware.
 
 ### 🪟 Windows / 🐧 Linux
 
-They build on CI and the AI runs through a local `llama-server` process;
-verification on real hardware is still pending. Instructions in
+The AI runs through a local `llama-server` process. Verification on real
+hardware is still pending. The `build.yml` workflow builds them only by hand or on a tag;
+its last fully green run is from July 3, 2026. Instructions in
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
@@ -96,7 +117,7 @@ No cloud, no account, no API key: the model runs on your phone's chip and
 1. Open Nuvok and tap **AI Assistant** in the bottom bar.
 2. Tap **Download**. You don't need to know anything about models: the app
    measures your device's memory and picks the best one it can handle.
-3. Wait for the download on WiFi (0.5–3.4 GB depending on your device; it is
+3. Wait for the download on WiFi (0.5–5.3 GB depending on your device; it is
    verified with SHA-256 and resumes if interrupted). **This is the only time
    internet is needed.**
 4. Done. Turn on airplane mode and ask away: the specialists answer using
@@ -104,11 +125,16 @@ No cloud, no account, no API key: the model runs on your phone's chip and
 
 What to expect on your device:
 
-| Your device | Model the app picks | Download | How it responds |
+| Free memory | Model the app picks | Download | How it responds |
 |---|---|---|---|
-| iPhones with 8 GB RAM (15 Pro or newer) and Macs | Gemma 4 E2B | 3.4 GB | Specialist-level, ~100 tokens/s measured on a 15 Pro |
-| Most recent iPhones and Androids | Qwen 2.5 1.5B | 1.1 GB | Coherent and useful |
-| Low-memory devices | Qwen 2.5 0.5B | 0.5 GB | Basic: short answers, literal guides |
+| Computer with 6.7 GB or more | Gemma 4 E4B | 5.3 GB | The best specialist in the catalog |
+| 4.3 GB or more | Gemma 4 E2B | 3.4 GB | Specialist-level, ~100 tokens/s measured on an iPhone 15 Pro |
+| 3.3 GB or more | Gemma 4 E2B QAT | 2.6 GB | Equivalent to the one above on the four medical questions compared |
+| 1.4 GB or more | Qwen 3 1.7B | 1.1 GB | Coherent and useful |
+| Less | Qwen 2.5 0.5B | 0.5 GB | Basic: short answers, literal guides |
+
+What counts is the memory that is **free** at that moment, not the device's total: a model
+may take up to 80% of it. The list lives in `lib/modules/ai/agents/model_catalog.dart`.
 
 In **Depot → Models** you can install others (each shows its license before
 downloading). The same steps work on Android and macOS.
@@ -156,8 +182,8 @@ are in [docs/IA_SEGURIDAD.md](docs/IA_SEGURIDAD.md).
 
 Both paths are legitimate:
 
-- **Buying at [nuvok.org](https://nuvok.org)** gets you the official signed
-  binaries, updates and fast package downloads — and funds the project.
+- **Buying at [nuvok.org](https://nuvok.org)** will get you the official signed
+  binaries, updates and fast package downloads — and fund the project. It is not open yet.
 - **Building it yourself** is free and always will be: the complete source
   is here under the GPL. Instructions in [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -176,7 +202,7 @@ flutter run -d macos
 ```
 
 `bootstrap.sh` does everything: dependencies, native engines (local AI with
-Metal included) and the verification suite (569 tests). Requirements:
+Metal included) and the verification suite (more than 690 tests). Requirements:
 Flutter and, on macOS, cmake. Linux: `flutter run -d linux` (AI uses a
 system `llama-server`). Android: `flutter build apk` after bootstrap.
 
@@ -196,7 +222,7 @@ device must be able to prove it. Anyone can audit the mesh encryption and
 verify the AI runs locally. The GPL also ensures community improvements come
 back to the community.
 
-**Selling binaries is compatible with the GPL.** Nuvok is sold at nuvok.org;
+**Selling binaries is compatible with the GPL.** Official binaries will be sold at nuvok.org;
 the license requires giving the source code to whoever receives the binary —
 not giving the binary away.
 
